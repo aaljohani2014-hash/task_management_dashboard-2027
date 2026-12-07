@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة المهام والمعاملات ولوحة المتابعة</title>
+
+  <!-- خط عربي عصري واضح (Cairo & Tajawal) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js للرسوم البيانية التفاعلية -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) لاستيراد وتصدير ملفات إكسل -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0f5ff',
+              100: '#e0eaff',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              800: '#1e3a8a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6fa;
+      color: #0f172a;
+    }
+
+    /* تحسين شكل شريط التمرير للجداول والبطاقات */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 320px;
+      width: 100%;
+    }
+
+    @media (max-width: 640px) {
+      .chart-container {
+        height: 270px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#f4f6fa] text-slate-900 selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- الشريط العلوي الرئيسي -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- العنوان والهوية -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white flex items-center justify-center shadow-md shadow-blue-900/15 shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                منظومة إدارة المهام والمعاملات
+              </h1>
+              <p class="text-xs text-slate-500 flex items-center gap-1.5">
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>حفظ تلقائي محلي • تكامل مباشر مع ملفات إكسل (.xlsx / .csv)</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- أزرار إجراءات إكسل وإعادة الضبط -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- إدخال ملف مخفي للاستيراد -->
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+
+          <button
+            type="button"
+            onclick="document.getElementById('excelFileInput').click()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span>استيراد إكسل</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="exportFullWorkbook()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>تصدير إكسل (.xlsx)</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="downloadBlankTemplate()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300/70 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>تحميل قالب فارغ</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openResetModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>إعادة ضبط البيانات الأولية</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- شريط التنقل بين التبويبات الرئيسية -->
+      <nav class="flex items-center gap-2 mt-4 pt-2 border-t border-slate-100 overflow-x-auto" aria-label="التبويبات الرئيسية">
+        <button
+          type="button"
+          data-tab="dashboard"
+          onclick="switchTab('dashboard')"
+          class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
+          </svg>
+          <span>لوحة المتابعة (الداشبورد)</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="quick-entry"
+          onclick="switchTab('quick-entry')"
+          class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>لوحة الإدخال السريع</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="directory"
+          onclick="switchTab('directory')"
+          class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap flex items-center gap-2 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+          <span>المعاملات والأعضاء والأعمال</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- شريط الإشعارات والتنبيهات المدمج (بديل عن alert) -->
+  <div id="toastBanner" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 hidden">
+    <div id="toastBox" class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-sm font-semibold shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span id="toastIcon" class="shrink-0"></span>
+        <span id="toastMessage"></span>
+      </div>
+      <button type="button" onclick="hideToast()" class="text-current opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer" aria-label="إغلاق التنبيه">
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ========================================================== -->
+    <!-- 1. تبويب لوحة المتابعة (الداشبورد) -->
+    <!-- ========================================================== -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+
+      <!-- شريط الفلاتر التفاعلية -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <h2 class="text-base font-bold text-slate-800">فلاتر المتابعة التفاعلية</h2>
+          </div>
+          <button
+            type="button"
+            onclick="resetDashboardFilters()"
+            class="text-xs font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition self-start sm:self-auto cursor-pointer"
+          >
+            إعادة تعيين الفلاتر
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- فلتر العضو المنجز -->
+          <div>
+            <label for="filterMember" class="block text-xs font-bold text-slate-600 mb-1.5">العضو المنجز</label>
+            <select
+              id="filterMember"
+              onchange="renderAll()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+            >
+              <option value="ALL">جميع الأعضاء (11 عضواً)</option>
+            </select>
+          </div>
+
+          <!-- فلتر نوع العمل -->
+          <div>
+            <label for="filterWorkType" class="block text-xs font-bold text-slate-600 mb-1.5">نوع العمل</label>
+            <select
+              id="filterWorkType"
+              onchange="renderAll()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+            >
+              <option value="ALL">جميع أنواع الأعمال (WT-01 إلى WT-22)</option>
+            </select>
+          </div>
+
+          <!-- فلتر حالة العمل -->
+          <div>
+            <label for="filterStatus" class="block text-xs font-bold text-slate-600 mb-1.5">حالة العمل</label>
+            <select
+              id="filterStatus"
+              onchange="renderAll()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+            >
+              <option value="ALL">جميع الحالات</option>
+              <option value="منجز">منجز</option>
+              <option value="قيد التنفيذ">قيد التنفيذ</option>
+              <option value="جديد">جديد</option>
+              <option value="مؤجل">مؤجل</option>
+            </select>
+          </div>
+
+          <!-- فلتر رقم المعاملة -->
+          <div>
+            <label for="filterCaseNumber" class="block text-xs font-bold text-slate-600 mb-1.5">رقم المعاملة</label>
+            <select
+              id="filterCaseNumber"
+              onchange="renderAll()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+            >
+              <option value="ALL">جميع المعاملات</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- بطاقات مؤشرات الأداء الرئيسية (KPIs) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- إجمالي عدد الأعمال -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-500 mb-1">إجمالي عدد الأعمال</p>
+            <p id="kpiTotalWorks" class="text-3xl font-extrabold text-slate-900 tabular-nums">0</p>
+            <p id="kpiTotalRecordsNote" class="text-[11px] text-slate-400 mt-1">0 سجل إسناد مطابق</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- الأعمال المنجزة -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-500 mb-1">الأعمال المنجزة</p>
+            <p id="kpiCompletedWorks" class="text-3xl font-extrabold text-emerald-600 tabular-nums">0</p>
+            <p id="kpiCompletionRate" class="text-[11px] text-emerald-700/80 font-semibold mt-1">نسبة الإنجاز: 0%</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- الأعمال قيد التنفيذ -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-500 mb-1">الأعمال قيد التنفيذ</p>
+            <p id="kpiInProgressWorks" class="text-3xl font-extrabold text-amber-600 tabular-nums">0</p>
+            <p id="kpiPendingNote" class="text-[11px] text-slate-400 mt-1">يشمل الجديد والمؤجل: 0</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- عدد المعاملات المسجلة -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-slate-500 mb-1">عدد المعاملات المسجلة</p>
+            <p id="kpiTotalCases" class="text-3xl font-extrabold text-indigo-700 tabular-nums">0</p>
+            <p id="kpiFilteredCasesNote" class="text-[11px] text-slate-400 mt-1">معاملات مرتبطة بالفلتر: 0</p>
+          </div>
+          <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- الرسوم البيانية التفاعلية -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- توزيع الأعمال حسب العضو المنجز -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-800">توزيع الأعمال حسب العضو المنجز</h3>
+              <p class="text-xs text-slate-500">مقارنة إجمالي عدد الأعمال المسندة والمنجزة لكل عضو</p>
+            </div>
+            <span class="text-xs font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg">11 عضواً</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartByMember"></canvas>
+          </div>
+        </div>
+
+        <!-- توزيع الأعمال حسب نوع العمل -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-800">توزيع الأعمال حسب نوع العمل</h3>
+              <p class="text-xs text-slate-500">إجمالي عدد الأعمال وفق أكواد أنواع الأعمال (WT-01 إلى WT-22)</p>
+            </div>
+            <span class="text-xs font-bold bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg">22 نوعاً</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartByWorkType"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- جدول تفصيلي للأعمال -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-800">سجل الأعمال التفصيلي</h3>
+            <p class="text-xs text-slate-500">عرض الأعمال وعددها والعضو المنجز مع إمكانية البحث وتحديث الحالة أو الحذف</p>
+          </div>
+          <div class="relative w-full md:w-80">
+            <input
+              type="text"
+              id="tableSearchInput"
+              oninput="renderAll()"
+              placeholder="بحث برقم المعاملة، العضو، نوع العمل، أو ملاحظة..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 pr-9 pl-3 py-2 text-sm text-slate-800 outline-none transition"
+            />
+            <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">رقم المعاملة</th>
+                <th class="py-3 px-4">العضو المنجز</th>
+                <th class="py-3 px-4">كود العمل</th>
+                <th class="py-3 px-4">نوع العمل</th>
+                <th class="py-3 px-4 text-center">عدد الأعمال</th>
+                <th class="py-3 px-4">حالة العمل</th>
+                <th class="py-3 px-4">تاريخ الإنجاز</th>
+                <th class="py-3 px-4">ملاحظات</th>
+                <th class="py-3 px-4 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="assignmentsTableBody" class="divide-y divide-slate-100 text-sm">
+              <!-- يتم تعبئتها ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 2. تبويب لوحة الإدخال السريع -->
+    <!-- ========================================================== -->
+    <section id="tab-quick-entry" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- نموذج إضافة معاملة جديدة -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 h-fit">
+          <div class="flex items-center gap-2.5 pb-4 mb-5 border-b border-slate-100">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">1</div>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-800">إضافة معاملة جديدة</h2>
+              <p class="text-xs text-slate-500">تعريف معاملة أو قضية ليتم ربط الأعمال بها</p>
+            </div>
+          </div>
+
+          <form id="caseForm" onsubmit="handleAddCase(event)" class="space-y-4">
+            <div>
+              <label for="caseNumberInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+                رقم المعاملة <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="caseNumberInput"
+                required
+                placeholder="مثال: 4600105"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="caseSubjectInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+                الموضوع <span class="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="caseSubjectInput"
+                required
+                placeholder="مثال: دراسة ومضاهاة مستندات مالية"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="caseStatusInput" class="block text-xs font-bold text-slate-700 mb-1.5">الحالة العامة</label>
+                <select
+                  id="caseStatusInput"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+                >
+                  <option value="قيد التنفيذ">قيد التنفيذ</option>
+                  <option value="جديد">جديد</option>
+                  <option value="منجز">منجز</option>
+                  <option value="مؤجل">مؤجل</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="caseDateInput" class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الورود</label>
+                <input
+                  type="date"
+                  id="caseDateInput"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm text-slate-800 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="caseNotesInput" class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات</label>
+              <textarea
+                id="caseNotesInput"
+                rows="2"
+                placeholder="أي تفاصيل إضافية حول المعاملة..."
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3.5 py-2 text-sm text-slate-800 outline-none transition"
+              ></textarea>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition cursor-pointer"
+            >
+              حفظ المعاملة الجديدة
+            </button>
+          </form>
+        </div>
+
+        <!-- نموذج تحديد الأعمال وعددها والعضو المنجز -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">2</div>
+              <div>
+                <h2 class="text-base font-extrabold text-slate-800">تحديد الأعمال وعددها والعضو المنجز</h2>
+                <p class="text-xs text-slate-500">إضافة سجل عمل وإظهار كود العمل تلقائياً مع إمكانية الإضافة المتتابعة</p>
+              </div>
+            </div>
+            <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">إضافة سريعة</span>
+          </div>
+
+          <form id="assignmentForm" onsubmit="handleAddAssignment(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- اختيار المعاملة -->
+              <div>
+                <label for="assignCaseSelect" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  رقم المعاملة <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="assignCaseSelect"
+                  required
+                  onchange="updateSelectedCasePreview()"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+                ></select>
+                <p id="selectedCaseSubjectHint" class="text-[11px] text-slate-500 mt-1 truncate"></p>
+              </div>
+
+              <!-- اختيار العضو المنجز -->
+              <div>
+                <label for="assignMemberSelect" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  العضو المنجز <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="assignMemberSelect"
+                  required
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+                ></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <!-- اختيار نوع العمل -->
+              <div class="sm:col-span-2">
+                <label for="assignWorkTypeSelect" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  نوع العمل <span class="text-rose-600">*</span>
+                </label>
+                <select
+                  id="assignWorkTypeSelect"
+                  required
+                  onchange="updateWorkCodeBadge()"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+                ></select>
+              </div>
+
+              <!-- إظهار كود العمل تلقائياً -->
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">كود العمل (تلقائي)</label>
+                <div
+                  id="autoWorkCodeDisplay"
+                  class="w-full rounded-xl border border-blue-200 bg-blue-50/70 text-blue-800 font-extrabold text-sm px-3.5 py-2.5 text-center tabular-nums"
+                >
+                  WT-01
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <!-- تحديد الحالة -->
+              <div>
+                <label for="assignStatusSelect" class="block text-xs font-bold text-slate-700 mb-1.5">حالة العمل</label>
+                <select
+                  id="assignStatusSelect"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm font-medium text-slate-800 outline-none transition"
+                >
+                  <option value="منجز">منجز</option>
+                  <option value="قيد التنفيذ">قيد التنفيذ</option>
+                  <option value="جديد">جديد</option>
+                  <option value="مؤجل">مؤجل</option>
+                </select>
+              </div>
+
+              <!-- إدخال عدد الأعمال -->
+              <div>
+                <label for="assignCountInput" class="block text-xs font-bold text-slate-700 mb-1.5">
+                  عدد الأعمال <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="assignCountInput"
+                  min="1"
+                  step="1"
+                  value="1"
+                  required
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3.5 py-2.5 text-sm font-bold text-slate-900 tabular-nums outline-none transition"
+                />
+              </div>
+
+              <!-- تاريخ الإنجاز -->
+              <div>
+                <label for="assignDateInput" class="block text-xs font-bold text-slate-700 mb-1.5">تاريخ الإنجاز</label>
+                <input
+                  type="date"
+                  id="assignDateInput"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3 py-2.5 text-sm text-slate-800 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="assignNotesInput" class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات العمل</label>
+              <input
+                type="text"
+                id="assignNotesInput"
+                placeholder="مثال: إنجاز التحليل المالي وإرفاق النتائج"
+                class="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition"
+              />
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <button
+                type="submit"
+                onclick="setAddMoreFlag(false)"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                حفظ وإضافة للسجل
+              </button>
+
+              <button
+                type="submit"
+                onclick="setAddMoreFlag(true)"
+                class="py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-sm font-bold transition cursor-pointer"
+              >
+                حفظ وإضافة عمل آخر
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- آخر السجلات المضافة للتحقق الفوري -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-slate-800">أحدث الأعمال المدخلة</h3>
+          <button
+            type="button"
+            onclick="switchTab('dashboard')"
+            class="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+          >
+            الانتقال إلى الداشبورد الكاملة ←
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-2.5 px-3">رقم المعاملة</th>
+                <th class="py-2.5 px-3">العضو المنجز</th>
+                <th class="py-2.5 px-3">نوع العمل</th>
+                <th class="py-2.5 px-3 text-center">العدد</th>
+                <th class="py-2.5 px-3">الحالة</th>
+                <th class="py-2.5 px-3">التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="recentAssignmentsBody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- يتم تعبئتها ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 3. تبويب المعاملات والأعضاء والأعمال -->
+    <!-- ========================================================== -->
+    <section id="tab-directory" class="tab-panel hidden space-y-6">
+
+      <!-- جدول المعاملات -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-800">قائمة المعاملات المسجلة</h2>
+            <p class="text-xs text-slate-500">عرض المعاملات وحالاتها وإجمالي عدد الأعمال المرتبطة بكل معاملة</p>
+          </div>
+          <button
+            type="button"
+            onclick="switchTab('quick-entry')"
+            class="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-xl transition self-start sm:self-auto cursor-pointer"
+          >
+            + معاملة جديدة
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">رقم المعاملة</th>
+                <th class="py-3 px-4">الموضوع</th>
+                <th class="py-3 px-4">الحالة العامة</th>
+                <th class="py-3 px-4">تاريخ الورود</th>
+                <th class="py-3 px-4 text-center">إجمالي الأعمال</th>
+                <th class="py-3 px-4 text-center">الأعمال المنجزة</th>
+                <th class="py-3 px-4">ملاحظات</th>
+              </tr>
+            </thead>
+            <tbody id="casesDirectoryBody" class="divide-y divide-slate-100 text-sm">
+              <!-- يتم تعبئتها ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- جدول الأعضاء الـ 11 بإحصائيات فورية -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-800">الأعضاء (11 عضواً — الدور: دارس)</h2>
+            <p class="text-xs text-slate-500">إحصائيات فورية لإجمالي الأعمال، الأعمال المنجزة، قيد التنفيذ، وعدد المعاملات لكل عضو</p>
+          </div>
+          <span class="text-xs font-bold bg-blue-50 text-blue-700 px-3 py-1 rounded-xl">11 عضواً</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">اسم العضو</th>
+                <th class="py-3 px-4">الدور</th>
+                <th class="py-3 px-4 text-center">إجمالي الأعمال</th>
+                <th class="py-3 px-4 text-center">الأعمال المنجزة</th>
+                <th class="py-3 px-4 text-center">قيد التنفيذ</th>
+                <th class="py-3 px-4 text-center">عدد المعاملات</th>
+                <th class="py-3 px-4 text-center">نسبة الإنجاز</th>
+              </tr>
+            </thead>
+            <tbody id="membersDirectoryBody" class="divide-y divide-slate-100 text-sm">
+              <!-- يتم تعبئتها ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- جدول أنواع الأعمال الـ 22 بإحصائيات فورية -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-800">أنواع الأعمال (WT-01 إلى WT-22)</h2>
+            <p class="text-xs text-slate-500">إحصائيات فورية لكل نوع عمل من الأنواع الـ 22 المعتمدة</p>
+          </div>
+          <span class="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl">22 نوع عمل</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-4">كود العمل</th>
+                <th class="py-3 px-4">اسم نوع العمل</th>
+                <th class="py-3 px-4 text-center">إجمالي الأعمال</th>
+                <th class="py-3 px-4 text-center">الأعمال المنجزة</th>
+                <th class="py-3 px-4 text-center">قيد التنفيذ</th>
+                <th class="py-3 px-4 text-center">عدد المعاملات</th>
+              </tr>
+            </thead>
+            <tbody id="workTypesDirectoryBody" class="divide-y divide-slate-100 text-sm">
+              <!-- يتم تعبئتها ديناميكياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- نافذة تأكيد إعادة الضبط للبيانات الأولية -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-xl p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-extrabold">!</div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">تأكيد إعادة ضبط البيانات الأولية</h3>
+          <p class="text-xs text-slate-500">سيتم استعادة البيانات الأولية الافتراضية وحذف التعديلات غير المصدرة.</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-slate-600 leading-relaxed">
+        هل ترغب في إعادة ضبط قاعدة البيانات المحلية إلى الحالة الأولية المعتمدة (الـ 22 نوع عمل، والـ 11 عضواً، والمعاملات والأعمال الأولية)؟
+      </p>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          onclick="closeResetModal()"
+          class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+        >
+          إلغاء
+        </button>
+        <button
+          type="button"
+          onclick="confirmResetInitialData()"
+          class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
+        >
+          نعم، إعادة الضبط
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. البيانات المرجعية الثابتة (أنواع الأعمال الـ 22 والأعضاء الـ 11)
+    // =========================================================================
+    const WORK_TYPES = [
+      { code: 'WT-01', name: 'اعمال البحث والتحري' },
+      { code: 'WT-02', name: 'اعمال الضبط والتفتيش' },
+      { code: 'WT-03', name: 'المخاطبات' },
+      { code: 'WT-04', name: 'المحاضر المكتبية' },
+      { code: 'WT-05', name: 'سماع الاقوال' },
+      { code: 'WT-06', name: 'التحليل المالي' },
+      { code: 'WT-07', name: 'الدراسة والمضاهاة' },
+      { code: 'WT-08', name: 'التقرير' },
+      { code: 'WT-09', name: 'إحالة أوفرز لوزارة الموارد البشرية (مخالفة نظام العمل)' },
+      { code: 'WT-10', name: 'فرز للجوازات' },
+      { code: 'WT-11', name: 'فرز لقطاع داخل الوزارة' },
+      { code: 'WT-12', name: 'إحالة أو فرز للبنك المركزي (مخالفة مراقبة البنوك)' },
+      { code: 'WT-13', name: 'إحالة لفروع الوزارة' },
+      { code: 'WT-14', name: 'دعم لفروع الوزارة' },
+      { code: 'WT-15', name: 'إحالة أو فرز للشرطة' },
+      { code: 'WT-16', name: 'إحالة اللجنة' },
+      { code: 'WT-17', name: 'إحالة للنيابة العامة' },
+      { code: 'WT-18', name: 'توقف بت' },
+      { code: 'WT-19', name: 'توقف بت بأمر النيابة العامة' },
+      { code: 'WT-20', name: 'الارشفه في نظام إدارة الوثائق / نظام إدارة القضايا' },
+      { code: 'WT-21', name: 'اعمال الجودة الداخليه' },
+      { code: 'WT-22', name: 'الافادات' }
+    ];
+
+    const MEMBERS = [
+      { name: 'عامر الحصيني', role: 'دارس' },
+      { name: 'ايمان بامنصور', role: 'دارس' },
+      { name: 'روضة الفتني', role: 'دارس' },
+      { name: 'ريم الجهني', role: 'دارس' },
+      { name: 'حنان جيلان', role: 'دارس' },
+      { name: 'منصور الزهراني', role: 'دارس' },
+      { name: 'أحمد الثقفي', role: 'دارس' },
+      { name: 'حمد السفري', role: 'دارس' },
+      { name: 'اثير عبادي', role: 'دارس' },
+      { name: 'عبدالمجيد الجهني', role: 'دارس' },
+      { name: 'عبدالرحمن البقمي', role: 'دارس' }
+    ];
+
+    const STATUSES = ['منجز', 'قيد التنفيذ', 'جديد', 'مؤجل'];
+    const STORAGE_KEY = 'task_management_system_v1';
+
+    // البيانات الأولية المستندة إلى المسودة الأولية
+    function getInitialState() {
+      return {
+        cases: [
+          {
+            caseNumber: '4600105',
+            subject: 'معاملة مالية — دراسة وتحليل مالي',
+            status: 'قيد التنفيذ',
+            receivedDate: '2026-11-15',
+            notes: 'بيانات أولية مستخلصة من المسودة'
+          },
+          {
+            caseNumber: '4600218',
+            subject: 'معاملة فحص ودراسة ومضاهاة مستندات',
+            status: 'قيد التنفيذ',
+            receivedDate: '2026-11-22',
+            notes: 'قيد استكمال الإجراءات'
+          },
+          {
+            caseNumber: '4600340',
+            subject: 'معاملة متابعة وإحالة وتوثيق',
+            status: 'منجز',
+            receivedDate: '2026-12-01',
+            notes: 'مكتملة'
+          }
+        ],
+        assignments: [
+          {
+            id: 'ASN-1001',
+            caseNumber: '4600105',
+            member: 'عامر الحصيني',
+            workCode: 'WT-06',
+            count: 3,
+            status: 'منجز',
+            completedDate: '2026-11-20',
+            notes: 'إنجاز 3 أعمال تحليل مالي'
+          },
+          {
+            id: 'ASN-1002',
+            caseNumber: '4600218',
+            member: 'ايمان بامنصور',
+            workCode: 'WT-07',
+            count: 1,
+            status: 'قيد التنفيذ',
+            completedDate: '2026-11-25',
+            notes: 'دراسة ومضاهاة جارية'
+          },
+          {
+            id: 'ASN-1003',
+            caseNumber: '4600340',
+            member: 'منصور الزهراني',
+            workCode: 'WT-20',
+            count: 1,
+            status: 'منجز',
+            completedDate: '2026-12-03',
+            notes: 'أرشفة في نظام إدارة الوثائق'
+          }
+        ]
+      };
+    }
+
+    // حالة التطبيق الحالية
+    let appState = loadState();
+    let addMoreAfterSave = false;
+    let memberChartInstance = null;
+    let workTypeChartInstance = null;
+
+    // =========================================================================
+    // 2. التخزين المحلي وحفظ الحالة
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getInitialState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.cases) || !Array.isArray(parsed.assignments)) {
+          return getInitialState();
+        }
+        return parsed;
+      } catch (err) {
+        console.error('خطأ في قراءة التخزين المحلي:', err);
+        return getInitialState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('خطأ في حفظ التخزين المحلي:', err);
+        showToast('تعذر حفظ البيانات محلياً في المتصفح.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. التنقل بين التبويبات والإشعارات
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+      });
+      const targetPanel = document.getElementById(`tab-${tabName}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-blue-600', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+        btn.classList.toggle('hover:bg-slate-100', !isActive);
+      });
+
+      if (tabName === 'dashboard') {
+        renderCharts();
+      } else if (tabName === 'quick-entry') {
+        populateQuickEntryDropdowns();
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const banner = document.getElementById('toastBanner');
+      const box = document.getElementById('toastBox');
+      const icon = document.getElementById('toastIcon');
+      const msg = document.getElementById('toastMessage');
+
+      box.className = 'flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-sm font-semibold shadow-sm';
+
+      if (type === 'success') {
+        box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+        icon.textContent = '✓';
+      } else if (type === 'error') {
+        box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+        icon.textContent = '!';
+      } else {
+        box.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-900');
+        icon.textContent = 'i';
+      }
+
+      msg.textContent = message;
+      banner.classList.remove('hidden');
+
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        hideToast();
+      }, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. دوال مساعدة للبحث والربط
+    // =========================================================================
+    function getWorkTypeByCode(code) {
+      return WORK_TYPES.find(w => w.code === code) || { code: code || 'غير محدد', name: 'نوع عمل غير معروف' };
+    }
+
+    function getCaseByNumber(caseNumber) {
+      return appState.cases.find(c => String(c.caseNumber).trim() === String(caseNumber).trim()) || null;
+    }
+
+    function getStatusBadgeClass(status) {
+      switch (status) {
+        case 'منجز':
+          return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        case 'قيد التنفيذ':
+          return 'bg-amber-100 text-amber-800 border-amber-200';
+        case 'جديد':
+          return 'bg-blue-100 text-blue-800 border-blue-200';
+        case 'مؤجل':
+          return 'bg-slate-200 text-slate-700 border-slate-300';
+        default:
+          return 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('ar-SA');
+    }
+
+    // =========================================================================
+    // 5. تعبئة القوائم المنسدلة (الفلاتر والإدخال السريع)
+    // =========================================================================
+    function populateFilterDropdowns() {
+      const memberSel = document.getElementById('filterMember');
+      const workTypeSel = document.getElementById('filterWorkType');
+      const caseSel = document.getElementById('filterCaseNumber');
+
+      const prevMember = memberSel.value || 'ALL';
+      const prevWorkType = workTypeSel.value || 'ALL';
+      const prevCase = caseSel.value || 'ALL';
+
+      memberSel.innerHTML = '<option value="ALL">جميع الأعضاء (11 عضواً)</option>' +
+        MEMBERS.map(m => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('');
+
+      workTypeSel.innerHTML = '<option value="ALL">جميع أنواع الأعمال (WT-01 إلى WT-22)</option>' +
+        WORK_TYPES.map(w => `<option value="${escapeHtml(w.code)}">${escapeHtml(w.code)} — ${escapeHtml(w.name)}</option>`).join('');
+
+      const uniqueCases = Array.from(new Set([
+        ...appState.cases.map(c => String(c.caseNumber)),
+        ...appState.assignments.map(a => String(a.caseNumber))
+      ])).filter(Boolean);
+
+      caseSel.innerHTML = '<option value="ALL">جميع المعاملات</option>' +
+        uniqueCases.map(cn => `<option value="${escapeHtml(cn)}">${escapeHtml(cn)}</option>`).join('');
+
+      memberSel.value = Array.from(memberSel.options).some(o => o.value === prevMember) ? prevMember : 'ALL';
+      workTypeSel.value = Array.from(workTypeSel.options).some(o => o.value === prevWorkType) ? prevWorkType : 'ALL';
+      caseSel.value = Array.from(caseSel.options).some(o => o.value === prevCase) ? prevCase : 'ALL';
+    }
+
+    function populateQuickEntryDropdowns() {
+      const assignCaseSel = document.getElementById('assignCaseSelect');
+      const assignMemberSel = document.getElementById('assignMemberSelect');
+      const assignWorkTypeSel = document.getElementById('assignWorkTypeSelect');
+
+      const prevCase = assignCaseSel.value;
+      const prevMember = assignMemberSel.value;
+      const prevWorkType = assignWorkTypeSel.value;
+
+      const caseNumbers = Array.from(new Set([
+        ...appState.cases.map(c => String(c.caseNumber)),
+        ...appState.assignments.map(a => String(a.caseNumber))
+      ])).filter(Boolean);
+
+      if (caseNumbers.length === 0) {
+        assignCaseSel.innerHTML = '<option value="">لا توجد معاملات مسجلة بعد — أضف معاملة أولاً</option>';
+      } else {
+        assignCaseSel.innerHTML = caseNumbers.map(cn => {
+          const found = getCaseByNumber(cn);
+          const label = found ? `${cn} — ${found.subject}` : cn;
+          return `<option value="${escapeHtml(cn)}">${escapeHtml(label)}</option>`;
+        }).join('');
+      }
+
+      assignMemberSel.innerHTML = MEMBERS.map(m =>
+        `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`
+      ).join('');
+
+      assignWorkTypeSel.innerHTML = WORK_TYPES.map(w =>
+        `<option value="${escapeHtml(w.code)}">${escapeHtml(w.code)} — ${escapeHtml(w.name)}</option>`
+      ).join('');
+
+      if (prevCase && Array.from(assignCaseSel.options).some(o => o.value === prevCase)) {
+        assignCaseSel.value = prevCase;
+      }
+      if (prevMember && Array.from(assignMemberSel.options).some(o => o.value === prevMember)) {
+        assignMemberSel.value = prevMember;
+      }
+      if (prevWorkType && Array.from(assignWorkTypeSel.options).some(o => o.value === prevWorkType)) {
+        assignWorkTypeSel.value = prevWorkType;
+      }
+
+      updateWorkCodeBadge();
+      updateSelectedCasePreview();
+    }
+
+    function updateWorkCodeBadge() {
+      const code = document.getElementById('assignWorkTypeSelect').value || 'WT-01';
+      document.getElementById('autoWorkCodeDisplay').textContent = code;
+    }
+
+    function updateSelectedCasePreview() {
+      const cn = document.getElementById('assignCaseSelect').value;
+      const hint = document.getElementById('selectedCaseSubjectHint');
+      const c = getCaseByNumber(cn);
+      hint.textContent = c ? `الموضوع: ${c.subject} (${c.status})` : '';
+    }
+
+    // =========================================================================
+    // 6. التصفية والعرض اللحظي للوحة المتابعة والتقارير
+    // =========================================================================
+    function getFilteredAssignments() {
+      const memberFilter = document.getElementById('filterMember').value;
+      const workTypeFilter = document.getElementById('filterWorkType').value;
+      const statusFilter = document.getElementById('filterStatus').value;
+      const caseFilter = document.getElementById('filterCaseNumber').value;
+      const searchQuery = (document.getElementById('tableSearchInput').value || '').trim().toLowerCase();
+
+      return appState.assignments.filter(item => {
+        if (memberFilter !== 'ALL' && item.member !== memberFilter) return false;
+        if (workTypeFilter !== 'ALL' && item.workCode !== workTypeFilter) return false;
+        if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+        if (caseFilter !== 'ALL' && String(item.caseNumber) !== String(caseFilter)) return false;
+
+        if (searchQuery) {
+          const wt = getWorkTypeByCode(item.workCode);
+          const haystack = [
+            item.caseNumber,
+            item.member,
+            item.workCode,
+            wt.name,
+            item.status,
+            item.notes || ''
+          ].join(' ').toLowerCase();
+
+          if (!haystack.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+    }
+
+    function resetDashboardFilters() {
+      document.getElementById('filterMember').value = 'ALL';
+      document.getElementById('filterWorkType').value = 'ALL';
+      document.getElementById('filterStatus').value = 'ALL';
+      document.getElementById('filterCaseNumber').value = 'ALL';
+      document.getElementById('tableSearchInput').value = '';
+      renderAll();
+    }
+
+    function renderKPIs(filtered) {
+      const totalWorks = filtered.reduce((sum, a) => sum + (Number(a.count) || 0), 0);
+      const completedWorks = filtered
+        .filter(a => a.status === 'منجز')
+        .reduce((sum, a) => sum + (Number(a.count) || 0), 0);
+      const inProgressWorks = filtered
+        .filter(a => a.status === 'قيد التنفيذ')
+        .reduce((sum, a) => sum + (Number(a.count) || 0), 0);
+      const otherWorks = filtered
+        .filter(a => a.status === 'جديد' || a.status === 'مؤجل')
+        .reduce((sum, a) => sum + (Number(a.count) || 0), 0);
+
+      const allCaseNumbers = new Set([
+        ...appState.cases.map(c => String(c.caseNumber)),
+        ...appState.assignments.map(a => String(a.caseNumber))
+      ]);
+      const filteredCaseNumbers = new Set(filtered.map(a => String(a.caseNumber)));
+
+      const completionRate = totalWorks > 0 ? Math.round((completedWorks / totalWorks) * 100) : 0;
+
+      document.getElementById('kpiTotalWorks').textContent = formatNumber(totalWorks);
+      document.getElementById('kpiTotalRecordsNote').textContent = `${formatNumber(filtered.length)} سجل إسناد مطابق`;
+
+      document.getElementById('kpiCompletedWorks').textContent = formatNumber(completedWorks);
+      document.getElementById('kpiCompletionRate').textContent = `نسبة الإنجاز: ${completionRate}%`;
+
+      document.getElementById('kpiInProgressWorks').textContent = formatNumber(inProgressWorks);
+      document.getElementById('kpiPendingNote').textContent = `جديد ومؤجل: ${formatNumber(otherWorks)}`;
+
+      document.getElementById('kpiTotalCases').textContent = formatNumber(allCaseNumbers.size);
+      document.getElementById('kpiFilteredCasesNote').textContent = `معاملات في النتائج الحالية: ${formatNumber(filteredCaseNumbers.size)}`;
+    }
+
+    function renderAssignmentsTable(filtered) {
+      const tbody = document.getElementById('assignmentsTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-10 px-4 text-center text-slate-400 text-sm font-semibold">
+              لا توجد سجلات أعمال مطابقة للفلاتر أو البحث الحالي.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((item, idx) => {
+        const wt = getWorkTypeByCode(item.workCode);
+        const statusOptions = STATUSES.map(st =>
+          `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`
+        ).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold text-slate-900 tabular-nums whitespace-nowrap">${escapeHtml(item.caseNumber)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(item.member)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">
+                ${escapeHtml(item.workCode)}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-slate-700 min-w-[190px]">${escapeHtml(wt.name)}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-slate-900 tabular-nums">${formatNumber(item.count)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <select
+                aria-label="تغيير حالة العمل"
+                onchange="updateAssignmentStatus('${escapeHtml(item.id)}', this.value)"
+                class="rounded-lg border text-xs font-bold px-2.5 py-1 outline-none cursor-pointer ${getStatusBadgeClass(item.status)}"
+              >
+                ${statusOptions}
+              </select>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(item.completedDate || '—')}</td>
+            <td class="py-3 px-4 text-xs text-slate-600 max-w-[220px] truncate" title="${escapeHtml(item.notes || '')}">
+              ${escapeHtml(item.notes || '—')}
+            </td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <button
+                type="button"
+                onclick="deleteAssignment('${escapeHtml(item.id)}')"
+                class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+              >
+                حذف
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRecentAssignments() {
+      const tbody = document.getElementById('recentAssignmentsBody');
+      const recent = [...appState.assignments].slice(-6).reverse();
+      if (!recent.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-6 text-center text-slate-400">لا توجد أعمال مسجلة بعد.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = recent.map(item => {
+        const wt = getWorkTypeByCode(item.workCode);
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-2.5 px-3 font-bold text-slate-800 tabular-nums">${escapeHtml(item.caseNumber)}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-700">${escapeHtml(item.member)}</td>
+            <td class="py-2.5 px-3 text-slate-700">
+              <span class="font-bold text-blue-700">${escapeHtml(item.workCode)}</span> — ${escapeHtml(wt.name)}
+            </td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-slate-900 tabular-nums">${formatNumber(item.count)}</td>
+            <td class="py-2.5 px-3">
+              <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold border ${getStatusBadgeClass(item.status)}">
+                ${escapeHtml(item.status)}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-xs text-slate-500 tabular-nums">${escapeHtml(item.completedDate || '—')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDirectoryTables() {
+      // 1. جدول المعاملات
+      const casesBody = document.getElementById('casesDirectoryBody');
+      const allCaseNumbers = Array.from(new Set([
+        ...appState.cases.map(c => String(c.caseNumber)),
+        ...appState.assignments.map(a => String(a.caseNumber))
+      ])).filter(Boolean);
+
+      if (!allCaseNumbers.length) {
+        casesBody.innerHTML = `
+          <tr><td colspan="8" class="py-8 text-center text-slate-400">لا توجد معاملات مسجلة.</td></tr>
+        `;
+      } else {
+        casesBody.innerHTML = allCaseNumbers.map((cn, idx) => {
+          const cObj = getCaseByNumber(cn) || {
+            caseNumber: cn,
+            subject: 'معاملة مرتبطة بأعمال مسجلة',
+            status: 'قيد التنفيذ',
+            receivedDate: '—',
+            notes: ''
+          };
+          const related = appState.assignments.filter(a => String(a.caseNumber) === String(cn));
+          const totalWorks = related.reduce((s, a) => s + (Number(a.count) || 0), 0);
+          const completedWorks = related
+            .filter(a => a.status === 'منجز')
+            .reduce((s, a) => s + (Number(a.count) || 0), 0);
+
+          return `
+            <tr class="hover:bg-slate-50/80">
+              <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">${idx + 1}</td>
+              <td class="py-3 px-4 font-extrabold text-slate-900 tabular-nums">${escapeHtml(cObj.caseNumber)}</td>
+              <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(cObj.subject)}</td>
+              <td class="py-3 px-4">
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${getStatusBadgeClass(cObj.status)}">
+                  ${escapeHtml(cObj.status)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600 tabular-nums">${escapeHtml(cObj.receivedDate || '—')}</td>
+              <td class="py-3 px-4 text-center font-extrabold text-blue-700 tabular-nums">${formatNumber(totalWorks)}</td>
+              <td class="py-3 px-4 text-center font-extrabold text-emerald-700 tabular-nums">${formatNumber(completedWorks)}</td>
+              <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(cObj.notes || '—')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 2. جدول الأعضاء الـ 11
+      const membersBody = document.getElementById('membersDirectoryBody');
+      membersBody.innerHTML = MEMBERS.map((m, idx) => {
+        const items = appState.assignments.filter(a => a.member === m.name);
+        const total = items.reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const completed = items.filter(a => a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const inProgress = items.filter(a => a.status === 'قيد التنفيذ').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const caseCount = new Set(items.map(a => String(a.caseNumber))).size;
+        const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">${idx + 1}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(m.name)}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">${escapeHtml(m.role)}</span>
+            </td>
+            <td class="py-3 px-4 text-center font-extrabold text-slate-900 tabular-nums">${formatNumber(total)}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-emerald-700 tabular-nums">${formatNumber(completed)}</td>
+            <td class="py-3 px-4 text-center font-bold text-amber-700 tabular-nums">${formatNumber(inProgress)}</td>
+            <td class="py-3 px-4 text-center font-bold text-indigo-700 tabular-nums">${formatNumber(caseCount)}</td>
+            <td class="py-3 px-4 text-center font-bold text-slate-700 tabular-nums">${rate}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 3. جدول أنواع الأعمال الـ 22
+      const workTypesBody = document.getElementById('workTypesDirectoryBody');
+      workTypesBody.innerHTML = WORK_TYPES.map((w, idx) => {
+        const items = appState.assignments.filter(a => a.workCode === w.code);
+        const total = items.reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const completed = items.filter(a => a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const inProgress = items.filter(a => a.status === 'قيد التنفيذ').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const caseCount = new Set(items.map(a => String(a.caseNumber))).size;
+
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3 px-4 text-xs font-bold text-slate-400 tabular-nums">${idx + 1}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-md text-xs font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
+                ${escapeHtml(w.code)}
+              </span>
+            </td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(w.name)}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-slate-900 tabular-nums">${formatNumber(total)}</td>
+            <td class="py-3 px-4 text-center font-extrabold text-emerald-700 tabular-nums">${formatNumber(completed)}</td>
+            <td class="py-3 px-4 text-center font-bold text-amber-700 tabular-nums">${formatNumber(inProgress)}</td>
+            <td class="py-3 px-4 text-center font-bold text-blue-700 tabular-nums">${formatNumber(caseCount)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. الرسوم البيانية التفاعلية (Chart.js)
+    // =========================================================================
+    function renderCharts() {
+      const filtered = getFilteredAssignments();
+
+      // رسم 1: توزيع الأعمال حسب العضو المنجز
+      const memberLabels = MEMBERS.map(m => m.name);
+      const memberTotalCounts = MEMBERS.map(m =>
+        filtered.filter(a => a.member === m.name).reduce((s, a) => s + (Number(a.count) || 0), 0)
+      );
+      const memberCompletedCounts = MEMBERS.map(m =>
+        filtered.filter(a => a.member === m.name && a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0)
+      );
+
+      const memberCtx = document.getElementById('chartByMember').getContext('2d');
+      if (memberChartInstance) memberChartInstance.destroy();
+
+      memberChartInstance = new Chart(memberCtx, {
+        type: 'bar',
+        data: {
+          labels: memberLabels,
+          datasets: [
+            {
+              label: 'إجمالي الأعمال',
+              data: memberTotalCounts,
+              backgroundColor: 'rgba(37, 99, 235, 0.82)',
+              borderRadius: 6
+            },
+            {
+              label: 'الأعمال المنجزة',
+              data: memberCompletedCounts,
+              backgroundColor: 'rgba(16, 185, 129, 0.82)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { font: { family: 'Cairo', size: 12, weight: 'bold' } }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { font: { family: 'Cairo', size: 11 }, maxRotation: 35, minRotation: 15 }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0, font: { family: 'Cairo', size: 11 } }
+            }
+          }
+        }
+      });
+
+      // رسم 2: توزيع الأعمال حسب نوع العمل (أكواد WT-01 إلى WT-22)
+      const wtLabels = WORK_TYPES.map(w => w.code);
+      const wtCounts = WORK_TYPES.map(w =>
+        filtered.filter(a => a.workCode === w.code).reduce((s, a) => s + (Number(a.count) || 0), 0)
+      );
+
+      const wtCtx = document.getElementById('chartByWorkType').getContext('2d');
+      if (workTypeChartInstance) workTypeChartInstance.destroy();
+
+      workTypeChartInstance = new Chart(wtCtx, {
+        type: 'bar',
+        data: {
+          labels: wtLabels,
+          datasets: [
+            {
+              label: 'عدد الأعمال',
+              data: wtCounts,
+              backgroundColor: 'rgba(79, 70, 229, 0.82)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { font: { family: 'Cairo', size: 12, weight: 'bold' } }
+            },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const wt = WORK_TYPES[idx];
+                  return wt ? `${wt.code} — ${wt.name}` : '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { font: { family: 'Cairo', size: 10 }, maxRotation: 45, minRotation: 25 }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0, font: { family: 'Cairo', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. عمليات الإضافة والتحديث والحذف
+    // =========================================================================
+    function handleAddCase(event) {
+      event.preventDefault();
+      const caseNumber = document.getElementById('caseNumberInput').value.trim();
+      const subject = document.getElementById('caseSubjectInput').value.trim();
+      const status = document.getElementById('caseStatusInput').value;
+      const receivedDate = document.getElementById('caseDateInput').value || new Date().toISOString().slice(0, 10);
+      const notes = document.getElementById('caseNotesInput').value.trim();
+
+      if (!caseNumber || !subject) {
+        showToast('يرجى إدخال رقم المعاملة وموضوعها.', 'error');
+        return;
+      }
+
+      const existingIdx = appState.cases.findIndex(c => String(c.caseNumber) === caseNumber);
+      if (existingIdx >= 0) {
+        appState.cases[existingIdx] = {
+          ...appState.cases[existingIdx],
+          subject,
+          status,
+          receivedDate,
+          notes
+        };
+        showToast(`تم تحديث بيانات المعاملة رقم (${caseNumber}).`, 'info');
+      } else {
+        appState.cases.unshift({
+          caseNumber,
+          subject,
+          status,
+          receivedDate,
+          notes
+        });
+        showToast(`تمت إضافة المعاملة رقم (${caseNumber}) بنجاح.`, 'success');
+      }
+
+      saveState();
+      document.getElementById('caseForm').reset();
+      document.getElementById('caseDateInput').value = new Date().toISOString().slice(0, 10);
+
+      populateQuickEntryDropdowns();
+      document.getElementById('assignCaseSelect').value = caseNumber;
+      updateSelectedCasePreview();
+      renderAll();
+    }
+
+    function setAddMoreFlag(val) {
+      addMoreAfterSave = Boolean(val);
+    }
+
+    function handleAddAssignment(event) {
+      event.preventDefault();
+      const caseNumber = document.getElementById('assignCaseSelect').value.trim();
+      const member = document.getElementById('assignMemberSelect').value.trim();
+      const workCode = document.getElementById('assignWorkTypeSelect').value.trim();
+      const status = document.getElementById('assignStatusSelect').value;
+      const count = parseInt(document.getElementById('assignCountInput').value, 10);
+      const completedDate = document.getElementById('assignDateInput').value || new Date().toISOString().slice(0, 10);
+      const notes = document.getElementById('assignNotesInput').value.trim();
+
+      if (!caseNumber) {
+        showToast('يرجى اختيار أو إضافة رقم معاملة أولاً.', 'error');
+        return;
+      }
+      if (!member || !workCode || isNaN(count) || count < 1) {
+        showToast('يرجى التأكد من اختيار العضو ونوع العمل وإدخال عدد صحيح (1 أو أكثر).', 'error');
+        return;
+      }
+
+      const newAssignment = {
+        id: `ASN-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        caseNumber,
+        member,
+        workCode,
+        count,
+        status,
+        completedDate,
+        notes
+      };
+
+      appState.assignments.unshift(newAssignment);
+      saveState();
+      renderAll();
+
+      const wt = getWorkTypeByCode(workCode);
+      showToast(`تم تسجيل (${count}) من «${wt.name}» للعضو (${member}) على المعاملة (${caseNumber}).`, 'success');
+
+      if (addMoreAfterSave) {
+        document.getElementById('assignCountInput').value = '1';
+        document.getElementById('assignNotesInput').value = '';
+        document.getElementById('assignCountInput').focus();
+      } else {
+        document.getElementById('assignCountInput').value = '1';
+        document.getElementById('assignNotesInput').value = '';
+      }
+      addMoreAfterSave = false;
+    }
+
+    function updateAssignmentStatus(id, newStatus) {
+      const target = appState.assignments.find(a => a.id === id);
+      if (!target) return;
+      target.status = newStatus;
+      if (newStatus === 'منجز' && !target.completedDate) {
+        target.completedDate = new Date().toISOString().slice(0, 10);
+      }
+      saveState();
+      renderAll();
+      showToast(`تم تحديث حالة السجل إلى «${newStatus}».`, 'info');
+    }
+
+    function deleteAssignment(id) {
+      appState.assignments = appState.assignments.filter(a => a.id !== id);
+      saveState();
+      renderAll();
+      showToast('تم حذف سجل العمل بنجاح.', 'info');
+    }
+
+    // =========================================================================
+    // 9. إعادة الضبط للبيانات الأولية
+    // =========================================================================
+    function openResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('resetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetInitialData() {
+      appState = getInitialState();
+      saveState();
+      resetDashboardFilters();
+      populateQuickEntryDropdowns();
+      closeResetModal();
+      showToast('تمت إعادة ضبط البيانات الأولية بنجاح.', 'success');
+    }
+
+    // =========================================================================
+    // 10. استيراد وتصدير ملفات إكسل (.xlsx / .csv) عبر SheetJS
+    // =========================================================================
+    function exportFullWorkbook() {
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('مكتبة SheetJS غير متاحة حالياً.', 'error');
+          return;
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        // 1. ورقة لوحة_المتابعة (ملخص المؤشرات والأعضاء وأنواع الأعمال)
+        const totalWorks = appState.assignments.reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const completedWorks = appState.assignments.filter(a => a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const inProgressWorks = appState.assignments.filter(a => a.status === 'قيد التنفيذ').reduce((s, a) => s + (Number(a.count) || 0), 0);
+        const totalCases = new Set([
+          ...appState.cases.map(c => String(c.caseNumber)),
+          ...appState.assignments.map(a => String(a.caseNumber))
+        ]).size;
+
+        const dashboardRows = [
+          { المؤشر: 'إجمالي عدد الأعمال', القيمة: totalWorks },
+          { المؤشر: 'الأعمال المنجزة', القيمة: completedWorks },
+          { المؤشر: 'الأعمال قيد التنفيذ', القيمة: inProgressWorks },
+          { المؤشر: 'عدد المعاملات المسجلة', القيمة: totalCases },
+          { المؤشر: '', القيمة: '' },
+          { المؤشر: 'ملخص إنجاز الأعضاء', القيمة: '' },
+          ...MEMBERS.map(m => {
+            const mTotal = appState.assignments.filter(a => a.member === m.name).reduce((s, a) => s + (Number(a.count) || 0), 0);
+            const mComp = appState.assignments.filter(a => a.member === m.name && a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+            return { المؤشر: m.name, القيمة: `إجمالي: ${mTotal} | منجز: ${mComp}` };
+          })
+        ];
+        const wsDashboard = XLSX.utils.json_to_sheet(dashboardRows);
+        wsDashboard['!cols'] = [{ wch: 36 }, { wch: 28 }];
+        XLSX.utils.book_append_sheet(wb, wsDashboard, 'لوحة_المتابعة');
+
+        // 2. ورقة المعاملات
+        const caseRows = appState.cases.map(c => ({
+          رقم_المعاملة: c.caseNumber,
+          الموضوع: c.subject,
+          الحالة_العامة: c.status,
+          تاريخ_الورود: c.receivedDate || '',
+          ملاحظات: c.notes || ''
+        }));
+        const wsCases = XLSX.utils.json_to_sheet(caseRows.length ? caseRows : [{
+          رقم_المعاملة: '',
+          الموضوع: '',
+          الحالة_العامة: '',
+          تاريخ_الورود: '',
+          ملاحظات: ''
+        }]);
+        wsCases['!cols'] = [{ wch: 18 }, { wch: 38 }, { wch: 18 }, { wch: 16 }, { wch: 30 }];
+        XLSX.utils.book_append_sheet(wb, wsCases, 'المعاملات');
+
+        // 3. ورقة سجل_الإسناد_والأعمال
+        const assignmentRows = appState.assignments.map(a => {
+          const wt = getWorkTypeByCode(a.workCode);
+          return {
+            رقم_المعاملة: a.caseNumber,
+            العضو_المنجز: a.member,
+            كود_العمل: a.workCode,
+            نوع_العمل: wt.name,
+            عدد_الأعمال: Number(a.count) || 1,
+            حالة_العمل: a.status,
+            تاريخ_الإنجاز: a.completedDate || '',
+            ملاحظات: a.notes || ''
+          };
+        });
+        const wsAssignments = XLSX.utils.json_to_sheet(assignmentRows.length ? assignmentRows : [{
+          رقم_المعاملة: '',
+          العضو_المنجز: '',
+          كود_العمل: '',
+          نوع_العمل: '',
+          عدد_الأعمال: 1,
+          حالة_العمل: 'قيد التنفيذ',
+          تاريخ_الإنجاز: '',
+          ملاحظات: ''
+        }]);
+        wsAssignments['!cols'] = [
+          { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 38 },
+          { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 30 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsAssignments, 'سجل_الإسناد_والأعمال');
+
+        // 4. ورقة أنواع_الأعمال (22 نوعاً)
+        const workTypeRows = WORK_TYPES.map(w => {
+          const items = appState.assignments.filter(a => a.workCode === w.code);
+          const total = items.reduce((s, a) => s + (Number(a.count) || 0), 0);
+          const completed = items.filter(a => a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+          return {
+            كود_العمل: w.code,
+            اسم_نوع_العمل: w.name,
+            إجمالي_الأعمال: total,
+            الأعمال_المنجزة: completed
+          };
+        });
+        const wsWorkTypes = XLSX.utils.json_to_sheet(workTypeRows);
+        wsWorkTypes['!cols'] = [{ wch: 14 }, { wch: 52 }, { wch: 16 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, wsWorkTypes, 'أنواع_الأعمال');
+
+        // 5. ورقة الأعضاء (11 عضواً)
+        const memberRows = MEMBERS.map(m => {
+          const items = appState.assignments.filter(a => a.member === m.name);
+          const total = items.reduce((s, a) => s + (Number(a.count) || 0), 0);
+          const completed = items.filter(a => a.status === 'منجز').reduce((s, a) => s + (Number(a.count) || 0), 0);
+          const casesCount = new Set(items.map(a => String(a.caseNumber))).size;
+          return {
+            اسم_العضو: m.name,
+            الدور: m.role,
+            إجمالي_الأعمال: total,
+            الأعمال_المنجزة: completed,
+            عدد_المعاملات: casesCount
+          };
+        });
+        const wsMembers = XLSX.utils.json_to_sheet(memberRows);
+        wsMembers['!cols'] = [{ wch: 24 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, wsMembers, 'الأعضاء');
+
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `نظام_إدارة_المهام_${dateStamp}.xlsx`);
+        showToast('تم تصدير ملف إكسل (5 أوراق عمل) بنجاح.', 'success');
+      } catch (err) {
+        console.error('خطأ أثناء التصدير:', err);
+        showToast('حدث خطأ أثناء تصدير ملف إكسل.', 'error');
+      }
+    }
+
+    function downloadBlankTemplate() {
+      try {
+        if (typeof XLSX === 'undefined') {
+          showToast('مكتبة SheetJS غير متاحة حالياً.', 'error');
+          return;
+        }
+
+        const wb = XLSX.utils.book_new();
+
+        const wsCases = XLSX.utils.json_to_sheet([
+          { رقم_المعاملة: '4700001', الموضوع: 'مثال: دراسة معاملة', الحالة_العامة: 'قيد التنفيذ', تاريخ_الورود: '2026-12-07', ملاحظات: '' }
+        ]);
+        wsCases['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 18 }, { wch: 16 }, { wch: 28 }];
+        XLSX.utils.book_append_sheet(wb, wsCases, 'المعاملات');
+
+        const wsAssignments = XLSX.utils.json_to_sheet([
+          {
+            رقم_المعاملة: '4700001',
+            العضو_المنجز: 'عامر الحصيني',
+            كود_العمل: 'WT-06',
+            نوع_العمل: 'التحليل المالي',
+            عدد_الأعمال: 1,
+            حالة_العمل: 'منجز',
+            تاريخ_الإنجاز: '2026-12-07',
+            ملاحظات: ''
+          }
+        ]);
+        wsAssignments['!cols'] = [
+          { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 38 },
+          { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 28 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsAssignments, 'سجل_الإسناد_والأعمال');
+
+        const wsWorkTypes = XLSX.utils.json_to_sheet(
+          WORK_TYPES.map(w => ({ كود_العمل: w.code, اسم_نوع_العمل: w.name }))
+        );
+        wsWorkTypes['!cols'] = [{ wch: 14 }, { wch: 52 }];
+        XLSX.utils.book_append_sheet(wb, wsWorkTypes, 'أنواع_الأعمال');
+
+        const wsMembers = XLSX.utils.json_to_sheet(
+          MEMBERS.map(m => ({ اسم_العضو: m.name, الدور: m.role }))
+        );
+        wsMembers['!cols'] = [{ wch: 24 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, wsMembers, 'الأعضاء');
+
+        XLSX.writeFile(wb, 'قالب_إدخال_المهام_والمعاملات.xlsx');
+        showToast('تم تحميل قالب إكسل القياسي بنجاح.', 'success');
+      } catch (err) {
+        console.error('خطأ في تحميل القالب:', err);
+        showToast('تعذر تحميل القالب.', 'error');
+      }
+    }
+
+    // مستمع استيراد ملف إكسل / CSV
+    document.getElementById('excelFileInput').addEventListener('change', function (e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          importWorkbookData(workbook);
+        } catch (err) {
+          console.error('خطأ في قراءة الملف المستورد:', err);
+          showToast('تعذر قراءة الملف. تأكد من أن الملف بصيغة .xlsx أو .xls أو .csv صالحة.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function resolveWorkCode(rawCode, rawName) {
+      const cleanCode = String(rawCode || '').trim().toUpperCase();
+      if (WORK_TYPES.some(w => w.code === cleanCode)) return cleanCode;
+
+      const cleanName = String(rawName || '').trim();
+      if (cleanName) {
+        const matched = WORK_TYPES.find(w => w.name === cleanName || cleanName.includes(w.name) || w.name.includes(cleanName));
+        if (matched) return matched.code;
+      }
+      return cleanCode || 'WT-01';
+    }
+
+    function normalizeStatus(rawStatus) {
+      const s = String(rawStatus || '').trim();
+      if (STATUSES.includes(s)) return s;
+      if (s.includes('منجز') || s.includes('مكتمل')) return 'منجز';
+      if (s.includes('تنفيذ') || s.includes('جاري')) return 'قيد التنفيذ';
+      if (s.includes('مؤجل')) return 'مؤجل';
+      return 'جديد';
+    }
+
+    function importWorkbookData(workbook) {
+      let importedCases = 0;
+      let importedAssignments = 0;
+
+      // قراءة ورقة المعاملات إن وجدت
+      const casesSheetName = workbook.SheetNames.find(n => n.includes('المعاملات') || n.toLowerCase().includes('case'));
+      if (casesSheetName) {
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[casesSheetName], { defval: '' });
+        rows.forEach(row => {
+          const cn = String(row['رقم_المعاملة'] ?? row['رقم المعاملة'] ?? row['caseNumber'] ?? '').trim();
+          const subj = String(row['الموضوع'] ?? row['subject'] ?? '').trim();
+          if (!cn && !subj) return;
+
+          const caseNum = cn || `CASE-${Date.now()}-${importedCases + 1}`;
+          const status = normalizeStatus(row['الحالة_العامة'] ?? row['الحالة'] ?? row['status']);
+          const receivedDate = String(row['تاريخ_الورود'] ?? row['تاريخ الورود'] ?? row['receivedDate'] ?? '').trim();
+          const notes = String(row['ملاحظات'] ?? row['notes'] ?? '').trim();
+
+          const idx = appState.cases.findIndex(c => String(c.caseNumber) === caseNum);
+          const record = {
+            caseNumber: caseNum,
+            subject: subj || 'معاملة مستوردة من إكسل',
+            status,
+            receivedDate,
+            notes
+          };
+          if (idx >= 0) {
+            appState.cases[idx] = record;
+          } else {
+            appState.cases.unshift(record);
+          }
+          importedCases++;
+        });
+      }
+
+      // قراءة ورقة سجل_الإسناد_والأعمال أو أول ورقة تحتوي على بيانات أعمال
+      const assignSheetName =
+        workbook.SheetNames.find(n => n.includes('الإسناد') || n.includes('الأعمال') || n.toLowerCase().includes('assignment')) ||
+        workbook.SheetNames[0];
+
+      if (assignSheetName) {
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[assignSheetName], { defval: '' });
+        rows.forEach(row => {
+          const member = String(
+            row['العضو_المنجز'] ?? row['العضو المنجز'] ?? row['العضو'] ?? row['member'] ?? ''
+          ).trim();
+          const rawCode = row['كود_العمل'] ?? row['كود العمل'] ?? row['workCode'] ?? '';
+          const rawWtName = row['نوع_العمل'] ?? row['نوع العمل'] ?? row['workType'] ?? '';
+          const workCode = resolveWorkCode(rawCode, rawWtName);
+
+          const rawCase = String(row['رقم_المعاملة'] ?? row['رقم المعاملة'] ?? row['caseNumber'] ?? '').trim();
+          const rawCount = Number(row['عدد_الأعمال'] ?? row['عدد الأعمال'] ?? row['العدد'] ?? row['count'] ?? 1);
+          const count = !isNaN(rawCount) && rawCount > 0 ? Math.round(rawCount) : 1;
+          const status = normalizeStatus(row['حالة_العمل'] ?? row['حالة العمل'] ?? row['الحالة'] ?? row['status']);
+          const completedDate = String(row['تاريخ_الإنجاز'] ?? row['تاريخ الإنجاز'] ?? row['completedDate'] ?? '').trim();
+          const notes = String(row['ملاحظات'] ?? row['notes'] ?? '').trim();
+
+          // تجاهل الصفوف الفارغة تماماً
+          if (!member && !rawCase && !String(rawCode).trim() && !String(rawWtName).trim()) return;
+
+          const caseNumber = rawCase || 'غير محدد';
+          const resolvedMember = member || MEMBERS[0].name;
+
+          // ضمان وجود المعاملة في قائمة المعاملات إذا كان لها رقم واضح
+          if (caseNumber !== 'غير محدد' && !getCaseByNumber(caseNumber)) {
+            appState.cases.push({
+              caseNumber,
+              subject: `معاملة (${caseNumber}) — مستوردة`,
+              status: 'قيد التنفيذ',
+              receivedDate: completedDate || '',
+              notes: 'أُضيفت تلقائياً عند الاستيراد'
+            });
+          }
+
+          appState.assignments.unshift({
+            id: `IMP-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+            caseNumber,
+            member: resolvedMember,
+            workCode,
+            count,
+            status,
+            completedDate,
+            notes
+          });
+          importedAssignments++;
+        });
+      }
+
+      if (importedCases === 0 && importedAssignments === 0) {
+        showToast('لم يتم العثور على صفوف صالحة للاستيراد في الملف المحدد.', 'error');
+        return;
+      }
+
+      saveState();
+      renderAll();
+      showToast(
+        `تم الاستيراد بنجاح: ${importedAssignments} سجل عمل و ${importedCases} معاملة.`,
+        'success'
+      );
+    }
+
+    // =========================================================================
+    // 11. تأمين النصوص ضد XSS وتحديث جميع الواجهات
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderAll() {
+      populateFilterDropdowns();
+      populateQuickEntryDropdowns();
+
+      const filtered = getFilteredAssignments();
+      renderKPIs(filtered);
+      renderAssignmentsTable(filtered);
+      renderRecentAssignments();
+      renderDirectoryTables();
+
+      const dashboardVisible = !document.getElementById('tab-dashboard').classList.contains('hidden');
+      if (dashboardVisible) {
+        renderCharts();
+      }
+    }
+
+    // تهيئة التطبيق عند تحميل الصفحة
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('caseDateInput').value = today;
+      document.getElementById('assignDateInput').value = today;
+
+      switchTab('dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
